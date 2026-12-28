@@ -1004,7 +1004,14 @@ const simKoleksi = (nama) => ({
 });
 
 // ---------- Master (padanan lib/simulasi.ts muatMaster) ----------
-async function simMuatMaster() {
+let simMasterCache = null, simMasterWaktu = 0;
+function simMuatMaster() {
+  if (simMasterCache && Date.now() - simMasterWaktu < 45000) return simMasterCache;
+  simMasterWaktu = Date.now();
+  simMasterCache = simMuatMasterBaru().catch((e) => { simMasterCache = null; throw e; });
+  return simMasterCache;
+}
+async function simMuatMasterBaru() {
   const [wilayah, tps, partai, dapilAll, dapilKecAll] = await Promise.all([
     ambilSemua("master_wilayah"), ambilSemua("master_tps"), ambilSemua("master_partai"),
     ambilSemua("dapil"), ambilSemua("dapil_kecamatan"),
