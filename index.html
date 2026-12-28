@@ -1431,7 +1431,7 @@ const simDot = (warna) => `<span class="dot" style="background:${esc(warna || "#
 // ==============================================================
 async function halamanSimDashboard(el) {
   simKerangka(el, "Dashboard Simulasi", `<section class="kartu qc-bagian" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-left:-17px">
-    <label class="campo">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024" /><datalist id="simSaranPeriode"></datalist></label></section>`);
+    <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024" /><datalist id="simSaranPeriode"></datalist></label></section>`);
   const m = await simMuatMaster();
   const saran = await simDaftarPeriode();
   simIsiSaran(saran);
