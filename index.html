@@ -1750,7 +1750,7 @@ async function halamanSimInput(el) {
 async function halamanSimKelola(el) {
   simKerangka(el, "Kelola Data Suara", `<section class="kartu qc-bagian" style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:12px;align-items:flex-end;margin-left:-17px">
       <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap;align-self:center">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024" style="width:280px" /><datalist id="simSaranPeriode"></datalist></label>
-      <label class="campo" style="width:min(100%,200px);text-align:left">Tingkat<select id="simTingkat" class="inp-terang" style="width:100%"><option value="kecamatan">Kecamatan</option><option value="desa">Desa</option><option value="tps">TPS</option></select></label>
+      <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap;align-self:center">Tingkat<select id="simTingkat" class="inp-terang" style="width:200px"><option value="kecamatan">Kecamatan</option><option value="desa">Desa</option><option value="tps">TPS</option></select></label>
       <label class="campo" id="simKecWrap" style="display:none;width:min(100%,280px);text-align:left">Kecamatan<select id="simKec" class="inp-terang" style="width:100%"></select></label>
       <label class="campo" id="simDesaWrap" style="display:none;width:min(100%,280px);text-align:left">Desa<select id="simDesa" class="inp-terang" style="width:100%"></select></label></section>`, "1200px");
   const m = await simMuatMaster();
