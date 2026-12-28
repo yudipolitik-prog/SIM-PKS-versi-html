@@ -1887,9 +1887,9 @@ async function halamanSimKelola(el) {
 // SIMULASI KURSI (Sainte-Laguë, transfer, rawan, margin aman)
 // ==============================================================
 async function halamanSimKursi(el) {
-  simKerangka(el, "Simulasi Kursi", `<section class="kartu qc-bagian" style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;align-items:flex-end">
-    <label class="campo" style="width:min(100%,320px);text-align:left">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024" style="width:100%" /><datalist id="simSaranPeriode"></datalist></label>
-    <label class="campo" style="width:min(100%,360px);text-align:left">Dapil<select id="simDapil" class="inp-terang" style="width:100%" disabled><option value="">— Pilih Dapil —</option></select></label>
+  simKerangka(el, "Simulasi Kursi", `<section class="kartu qc-bagian" style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:12px;align-items:center;margin-left:-17px">
+    <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024"  style="width:280px" /><datalist id="simSaranPeriode"></datalist></label>
+    <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Dapil<select id="simDapil" class="inp-terang" disabled style="width:360px"><option value="">— Pilih Dapil —</option></select></label>
   </section>`, "1200px");
   const m = await simMuatMaster();
   simIsiSaran(await simDaftarPeriode());
@@ -2090,9 +2090,9 @@ async function halamanSimKursi(el) {
 // TARGET & SKENARIO
 // ==============================================================
 async function halamanSimTarget(el) {
-  simKerangka(el, "Target Dapil & Skenario", `<section class="kartu qc-bagian" style="display:flex;flex-wrap:wrap;justify-content:flex-start;gap:12px;align-items:flex-end">
-    <label class="campo" style="width:min(100%,320px);text-align:left">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024" style="width:100%" /><datalist id="simSaranPeriode"></datalist></label>
-    <label class="campo" style="width:min(100%,360px);text-align:left">Dapil<select id="simDapil" class="inp-terang" style="width:100%" disabled><option value="">— Pilih Dapil —</option></select></label>
+  simKerangka(el, "Target Dapil & Skenario", `<section class="kartu qc-bagian" style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:12px;align-items:center;margin-left:-17px">
+    <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024"  style="width:280px" /><datalist id="simSaranPeriode"></datalist></label>
+    <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Dapil<select id="simDapil" class="inp-terang" disabled style="width:360px"><option value="">— Pilih Dapil —</option></select></label>
   </section>`, "1200px");
   const m = await simMuatMaster();
   simIsiSaran(await simDaftarPeriode());
@@ -2316,9 +2316,9 @@ async function halamanSimTarget(el) {
 // ANALISIS WILAYAH
 // ==============================================================
 async function halamanSimAnalisis(el) {
-  simKerangka(el, "Analisis Wilayah", `<section class="kartu qc-bagian" style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;align-items:flex-end">
-      <label class="campo" style="width:min(100%,320px);text-align:left">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024" style="width:100%" /><datalist id="simSaranPeriode"></datalist></label>
-      <label class="campo" style="width:min(100%,200px);text-align:left">Tingkat<select id="simTingkat" class="inp-terang" style="width:100%"><option value="kecamatan">Kecamatan</option><option value="desa">Desa</option><option value="tps">TPS</option></select></label>
+  simKerangka(el, "Analisis Wilayah", `<section class="kartu qc-bagian" style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:12px;align-items:center;margin-left:-17px">
+      <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024"  style="width:280px" /><datalist id="simSaranPeriode"></datalist></label>
+      <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Tingkat<select id="simTingkat" class="inp-terang" style="width:200px"><option value="kecamatan">Kecamatan</option><option value="desa">Desa</option><option value="tps">TPS</option></select></label>
       <button class="btn btn-or" id="simEkspor" style="display:none">⬇ Ekspor ke Excel</button></section>
     <p class="muted" style="font-size:12px">Peringkat wilayah berdasarkan suara partai sendiri, partisipasi, suara tidak sah, dan selisih dengan pesaing — untuk menemukan potensi suara termurah.</p>`, "1280px");
   const m = await simMuatMaster();
@@ -2524,9 +2524,9 @@ async function halamanSimAnalisis(el) {
 // STRATEGI & SKENARIO
 // ==============================================================
 async function halamanSimStrategi(el) {
-  simKerangka(el, "Strategi & Skenario", `<section class="kartu qc-bagian" style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;align-items:flex-end">
-    <label class="campo" style="width:min(100%,320px);text-align:left">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024" style="width:100%" /><datalist id="simSaranPeriode"></datalist></label>
-    <label class="campo" style="width:min(100%,360px);text-align:left">Dapil<select id="simDapil" class="inp-terang" style="width:100%" disabled><option value="">— Pilih Dapil —</option></select></label>
+  simKerangka(el, "Strategi & Skenario", `<section class="kartu qc-bagian" style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:12px;align-items:center;margin-left:-17px">
+    <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024"  style="width:280px" /><datalist id="simSaranPeriode"></datalist></label>
+    <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Dapil<select id="simDapil" class="inp-terang" disabled style="width:360px"><option value="">— Pilih Dapil —</option></select></label>
   </section>`, "1200px");
   const m = await simMuatMaster();
   simIsiSaran(await simDaftarPeriode());
@@ -2659,8 +2659,8 @@ async function halamanSimStrategi(el) {
 // DASHBOARD EKSEKUTIF
 // ==============================================================
 async function halamanSimEksekutif(el) {
-  simKerangka(el, "Dashboard Eksekutif", `<section class="kartu qc-bagian" style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;align-items:flex-end">
-      <label class="campo" style="width:min(100%,320px);text-align:left">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024" style="width:100%" /><datalist id="simSaranPeriode"></datalist></label></section>`, "1280px");
+  simKerangka(el, "Dashboard Eksekutif", `<section class="kartu qc-bagian" style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:12px;align-items:center;margin-left:-17px">
+      <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024"  style="width:280px" /><datalist id="simSaranPeriode"></datalist></label></section>`, "1280px");
   const m = await simMuatMaster();
   simIsiSaran(await simDaftarPeriode());
   const partaiSendiri = m.partai.find((p) => p.is_partai_sendiri);
