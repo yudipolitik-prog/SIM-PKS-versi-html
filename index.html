@@ -1446,6 +1446,8 @@ async function halamanSimDashboard(el) {
       $("simHasil").innerHTML = simRingkasanDashboard(m, baris, meta, target);
     } catch (e) { simPesan(pesanError(e), "err"); }
   };
+  let jedaMuat = null;
+  $("simPeriode").addEventListener("input", () => { clearTimeout(jedaMuat); jedaMuat = setTimeout(muatHasil, 300); });
   $("simPeriode").addEventListener("change", muatHasil);
   $("simPeriode").addEventListener("keydown", (e) => { if (e.key === "Enter") muatHasil(); });
   $("simHasil").innerHTML = `<div class="kartu kosong">Pilih atau ketik label Periode Simulasi untuk melihat ringkasan.</div>`;
