@@ -1407,6 +1407,10 @@ function simKerangka(el, judul, kontrolHtml, lebar = "1200px") {
     <div id="simHasil"></div></div>`;
   return el.firstElementChild;
 }
+// Penjaga sesi halaman: tulisan dari halaman lama (async/timer) diabaikan
+let simSesi = 0;
+const simElS = (s, id) => (s === simSesi ? document.getElementById(id) : document.createElement("div"));
+function simPesanS(s, t, j) { if (s === simSesi) simPesan(t, j); }
 function simKontrolPeriode(dapil = true) {
   return `<section class="kartu qc-bagian" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
     <label class="campo" style="min-width:220px">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024" /><datalist id="simSaranPeriode"></datalist></label>
@@ -1437,6 +1441,7 @@ const simDot = (warna) => `<span class="dot" style="background:${esc(warna || "#
 // DASHBOARD SIMULASI
 // ==============================================================
 async function halamanSimDashboard(el) {
+  const sesi = ++simSesi;
   simKerangka(el, "Dashboard Simulasi", `<section class="kartu qc-bagian" style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:10px;margin-left:-17px">
     <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024" /><datalist id="simSaranPeriode"></datalist></label></section>`);
   const m = await simMuatMaster();
@@ -1444,20 +1449,20 @@ async function halamanSimDashboard(el) {
   simIsiSaran(saran);
   const muatHasil = async () => {
     const periode = simPeriodeNilai();
-    if (!periode) { $("simHasil").innerHTML = `<div class="kartu kosong">Pilih atau ketik label Periode Simulasi untuk melihat ringkasan.</div>`; return; }
-    simPesan("Memuat data…");
+    if (!periode) { simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Pilih atau ketik label Periode Simulasi untuk melihat ringkasan.</div>`; return; }
+    simPesanS(sesi, "Memuat data…");
     try {
       const [baris, meta, target] = await Promise.all([simMuatSuara(periode), simMuatMeta(periode),
         simKoleksi("sim_target").getFullList({ filter: `periode="${periode.replace(/"/g, "")}"` }).catch(() => [])]);
-      simPesan("");
-      $("simHasil").innerHTML = simRingkasanDashboard(m, baris, meta, target);
-    } catch (e) { simPesan(pesanError(e), "err"); }
+      simPesanS(sesi, "");
+      simElS(sesi, "simHasil").innerHTML = simRingkasanDashboard(m, baris, meta, target);
+    } catch (e) { simPesanS(sesi, pesanError(e), "err"); }
   };
   let jedaMuat = null;
   $("simPeriode").addEventListener("input", () => { clearTimeout(jedaMuat); jedaMuat = setTimeout(muatHasil, 300); });
   $("simPeriode").addEventListener("change", muatHasil);
   $("simPeriode").addEventListener("keydown", (e) => { if (e.key === "Enter") muatHasil(); });
-  $("simHasil").innerHTML = `<div class="kartu kosong">Pilih atau ketik label Periode Simulasi untuk melihat ringkasan.</div>`;
+  simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Pilih atau ketik label Periode Simulasi untuk melihat ringkasan.</div>`;
 }
 function simRingkasanDashboard(m, baris, meta, target) {
   const kecDgnSuara = new Set(baris.filter((b) => b.tingkat === "kecamatan").map((b) => b.wilayah_id));
@@ -1535,6 +1540,7 @@ function simKartuDapil({ dapil, daftar, hasil, rawan, target, campuran, tanpaDat
 // INPUT SIMULASI
 // ==============================================================
 async function halamanSimInput(el) {
+  const sesi = ++simSesi;
   simKerangka(el, "Input Suara Simulasi", `<section class="kartu qc-bagian">
       <label class="campo">Periode Simulasi <span style="color:var(--primer)">*</span><input id="simPeriode" class="inp-terang" placeholder="mis. Simulasi 1, Baseline, 2024" /></label>
       <p class="muted" style="font-size:12px">Label bebas — sistem tidak mengunci tahun apa pun. Data historis cukup diberi label berbeda.</p></section>
@@ -1591,7 +1597,7 @@ async function halamanSimInput(el) {
       return b.masalah || (ganda ? "Input ganda dalam satu unggahan" : "");
     });
     const jumlahMasalah = masalahKunci.filter(Boolean).length;
-    $("simHasil").innerHTML = simKartu(`Pratinjau & Validasi — ${simAngka(baris.length)} baris`,
+    simElS(sesi, "simHasil").innerHTML = simKartu(`Pratinjau & Validasi — ${simAngka(baris.length)} baris`,
       `<p class="muted" style="font-size:12px">Periode: <b>${esc(simPeriodeNilai())}</b> · Baris bermasalah tidak akan disimpan. Memeriksa: lokasi dikenali, partai dikenali, suara angka ≥ 0, duplikat kunci dalam satu unggahan.</p>
       <div class="wrap-tabel" style="max-height:380px;overflow:auto"><table><thead><tr><th>Lokasi</th><th>Tingkat</th><th>Partai</th><th class="r">Suara</th><th>Status</th></tr></thead><tbody>
       ${baris.map((b, i) => `<tr style="${masalahKunci[i] ? "background:#fef2f2" : ""}"><td>${esc(b.lokasiTeks || b.tps_id || b.wilayah_id || "")}</td><td>${esc(b.tingkat)}</td><td>${esc(b.partaiTeks || b.partai_id || "-")}</td><td class="r">${simAngka(b.suara)}</td><td>${masalahKunci[i] ? `<span style="color:#b91c1c;font-size:12px;font-weight:600">${esc(masalahKunci[i])}</span>` : `<span style="color:#15803d;font-size:12px;font-weight:600">Valid</span>`}</td></tr>`).join("")}
@@ -1602,8 +1608,8 @@ async function halamanSimInput(el) {
   };
   const perluPeriode = () => {
     const p = simPeriodeNilai();
-    if (!p) { simPesan("Isi label Periode Simulasi dulu.", "err"); return false; }
-    simPesan("");
+    if (!p) { simPesanS(sesi, "Isi label Periode Simulasi dulu.", "err"); return false; }
+    simPesanS(sesi, "");
     return true;
   };
   const lokasiManual = () => {
@@ -1620,7 +1626,7 @@ async function halamanSimInput(el) {
   $("simCara").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-cara],[data-aksi]");
     if (!b) return;
-    if (b.dataset.cara) { cara = b.dataset.cara; simPesan(""); isiCara(); return; }
+    if (b.dataset.cara) { cara = b.dataset.cara; simPesanS(sesi, ""); isiCara(); return; }
     if (b.dataset.aksi === "hari-h") {
       if (!perluPeriode()) return;
       try {
@@ -1634,9 +1640,9 @@ async function halamanSimInput(el) {
             partaiTeks: p?.singkatan || p?.nama || s.partai_id, masalah: t ? "" : "TPS tidak ditemukan di master" };
         });
         metaHariH = hasil.map((h) => ({ tps_id: h.tps_id, dpt: m.tpsById[h.tps_id]?.dpt ?? 0, suara_sah: h.suara_sah ?? 0, suara_tidak_sah: h.suara_tidak_sah ?? 0 }));
-        if (!baris.length) simPesan("Belum ada data HARI-H yang bisa ditarik.", "err");
+        if (!baris.length) simPesanS(sesi, "Belum ada data HARI-H yang bisa ditarik.", "err");
         else { sumber = "hari_h"; langkah = "pratinjau"; tampilPratinjau(); }
-      } catch (err) { simPesan("Gagal menarik data HARI-H: " + pesanError(err), "err"); }
+      } catch (err) { simPesanS(sesi, "Gagal menarik data HARI-H: " + pesanError(err), "err"); }
     }
   });
 
@@ -1656,7 +1662,7 @@ async function halamanSimInput(el) {
     if (aksi === "pratinjau-manual") {
       if (!perluPeriode()) return;
       const lok = lokasiManual();
-      if (!lok) return simPesan("Lengkapi pilihan lokasi dulu.", "err");
+      if (!lok) return simPesanS(sesi, "Lengkapi pilihan lokasi dulu.", "err");
       const out = [];
       el.querySelectorAll("[data-partai]").forEach((inp) => {
         const v = inp.value;
@@ -1665,43 +1671,43 @@ async function halamanSimInput(el) {
         const n = parseInt(v, 10);
         out.push({ ...lok, partai_id: p.id, suara: isNaN(n) ? 0 : n, partaiTeks: p.singkatan || p.nama, masalah: isNaN(n) || n < 0 ? "Suara tidak valid" : "" });
       });
-      if (!out.length) return simPesan("Isi minimal satu suara partai.", "err");
+      if (!out.length) return simPesanS(sesi, "Isi minimal satu suara partai.", "err");
       baris = out; sumber = "manual"; langkah = "pratinjau";
-      simPesan("");
+      simPesanS(sesi, "");
       tampilPratinjau();
     }
     if (aksi === "pratinjau-tempel") {
       if (!perluPeriode()) return;
       const teks = $("simTempel").value;
-      if (!teks.trim()) return simPesan("Tempelkan data dulu.", "err");
+      if (!teks.trim()) return simPesanS(sesi, "Tempelkan data dulu.", "err");
       baris = simParseTempel(m, teks); sumber = "tempel"; langkah = "pratinjau"; tampilPratinjau();
     }
     if (aksi === "pratinjau-teks") {
       if (!perluPeriode()) return;
       const teks = $("simTeksBebas").value;
-      if (!teks.trim()) return simPesan("Tulis teks dulu.", "err");
+      if (!teks.trim()) return simPesanS(sesi, "Tulis teks dulu.", "err");
       baris = simParseTeksBebas(m, teks); sumber = "teks_bebas"; langkah = "pratinjau"; tampilPratinjau();
     }
     if (aksi === "pratinjau-sheets") {
       if (!perluPeriode()) return;
       const url = simUrlCsvSheets($("simTautan").value);
-      if (!url) return simPesan("Tautan tidak dikenali. Gunakan tautan Google Sheets (file harus dibagikan publik).", "err");
+      if (!url) return simPesanS(sesi, "Tautan tidak dikenali. Gunakan tautan Google Sheets (file harus dibagikan publik).", "err");
       try {
         const r = await fetch(url);
         if (!r.ok) throw new Error(String(r.status));
         const csv = await r.text();
         const teks = csv.split("\n").map((l) => l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((s) => s.replace(/^"|"$/g, "").trim()).join("\t")).join("\n");
         baris = simParseTempel(m, teks); sumber = "google_sheets"; langkah = "pratinjau"; tampilPratinjau();
-      } catch (_) { simPesan("Gagal mengambil data. Pastikan spreadsheet dibagikan publik (siapa pun dengan tautan).", "err"); }
+      } catch (_) { simPesanS(sesi, "Gagal mengambil data. Pastikan spreadsheet dibagikan publik (siapa pun dengan tautan).", "err"); }
     }
-    if (aksi === "ulangi") { baris = []; langkah = "input"; simPesan(""); $("simHasil").innerHTML = ""; isiCara(); }
+    if (aksi === "ulangi") { baris = []; langkah = "input"; simPesanS(sesi, ""); simElS(sesi, "simHasil").innerHTML = ""; isiCara(); }
     if (aksi === "simpan") await simpanInput();
   });
   // Tombol di area hasil (pratinjau) memakai handler yang sama
-  $("simHasil").addEventListener("click", async (e) => {
+  simElS(sesi, "simHasil").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-aksi]");
     if (!b) return;
-    if (b.dataset.aksi === "ulangi") { baris = []; langkah = "input"; simPesan(""); $("simHasil").innerHTML = ""; isiCara(); }
+    if (b.dataset.aksi === "ulangi") { baris = []; langkah = "input"; simPesanS(sesi, ""); simElS(sesi, "simHasil").innerHTML = ""; isiCara(); }
     if (b.dataset.aksi === "simpan") await simpanInput();
   });
 
@@ -1709,7 +1715,7 @@ async function halamanSimInput(el) {
     const periode = simPeriodeNilai();
     const valid = baris.filter((b) => !b.masalah && b.partai_id);
     let berhasil = 0, gagal = 0;
-    simPesan("Menyimpan…");
+    simPesanS(sesi, "Menyimpan…");
     for (const b of valid) {
       const data = { periode, tingkat: b.tingkat, tps_id: b.tps_id || null, wilayah_id: b.wilayah_id || null, partai_id: b.partai_id, nama_caleg: b.nama_caleg || "", suara: b.suara, sumber };
       const filter = `periode="${periode}" && tingkat="${data.tingkat}" && partai_id="${data.partai_id}" && nama_caleg=""` + (data.tps_id ? ` && tps_id="${data.tps_id}"` : ` && wilayah_id="${data.wilayah_id}"`);
@@ -1741,14 +1747,14 @@ async function halamanSimInput(el) {
       }
     }
     langkah = "selesai"; metaHariH = [];
-    $("simHasil").innerHTML = simKartu("Selesai", `<div style="color:#15803d;font-weight:700;font-size:15px">Tersimpan ${simAngka(berhasil)} baris${gagal ? `, gagal ${gagal}` : ""}.</div>
+    simElS(sesi, "simHasil").innerHTML = simKartu("Selesai", `<div style="color:#15803d;font-weight:700;font-size:15px">Tersimpan ${simAngka(berhasil)} baris${gagal ? `, gagal ${gagal}` : ""}.</div>
       <button class="btn btn-or" style="margin-top:10px" data-aksi="ulangi">Input Lagi</button>`);
-    simPesan("");
+    simPesanS(sesi, "");
     $("simSim").innerHTML = "";
     tombolCara();
   }
 
-  $("simPeriode").addEventListener("change", () => simPesan(""));
+  $("simPeriode").addEventListener("change", () => simPesanS(sesi, ""));
   isiCara();
   simIsiSaran(await simDaftarPeriode());
 }
@@ -1757,6 +1763,7 @@ async function halamanSimInput(el) {
 // KELOLA DATA SUARA
 // ==============================================================
 async function halamanSimKelola(el) {
+  const sesi = ++simSesi;
   simKerangka(el, "Kelola Data Suara", `<section class="kartu qc-bagian" style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:12px;align-items:flex-end;margin-left:-17px">
       <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap;align-self:center">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024" style="width:280px" /><datalist id="simSaranPeriode"></datalist></label>
       <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap;align-self:center">Tingkat<select id="simTingkat" class="inp-terang" style="width:200px"><option value="kecamatan">Kecamatan</option><option value="desa">Desa</option><option value="tps">TPS</option></select></label>
@@ -1787,8 +1794,8 @@ async function halamanSimKelola(el) {
     perbaruiFilter();
     const periode = simPeriodeNilai();
     const units = unitList();
-    if (!periode) { $("simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi untuk menampilkan data.</div>`; return; }
-    if (!units.length) { $("simHasil").innerHTML = `<div class="kartu kosong">Pilih wilayah untuk menampilkan daftar unit.</div>`; return; }
+    if (!periode) { simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi untuk menampilkan data.</div>`; return; }
+    if (!units.length) { simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Pilih wilayah untuk menampilkan daftar unit.</div>`; return; }
     const p = periode.replace(/"/g, "");
     const t = tingkat();
     const [rows, metas] = await Promise.all([
@@ -1800,8 +1807,8 @@ async function halamanSimKelola(el) {
     metas.forEach((x) => { const k = kunciBaris(x); if (k) metaBy[k] = x; });
     const sudahTerisi = units.filter((u) => (rowsBy[u.kunci] || []).length).length;
     const totalSemua = units.reduce((a, u) => a + (rowsBy[u.kunci] || []).reduce((x, r) => x + (r.suara || 0), 0), 0);
-    $("simHasil").dataset.periode = periode;
-    $("simHasil").innerHTML = `<div style="background:var(--n900);color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;display:flex;gap:20px;flex-wrap:wrap">
+    simElS(sesi, "simHasil").dataset.periode = periode;
+    simElS(sesi, "simHasil").innerHTML = `<div style="background:var(--n900);color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;display:flex;gap:20px;flex-wrap:wrap">
       <span>Unit tampil: <b>${simAngka(units.length)}</b></span><span>Sudah terisi: <b>${simAngka(sudahTerisi)}</b></span><span>Total suara partai: <b>${simAngka(totalSemua)}</b></span></div>
       ${units.map((u) => {
         const ada = rowsBy[u.kunci] || [];
@@ -1833,7 +1840,7 @@ async function halamanSimKelola(el) {
   $("simKec").addEventListener("change", muatUlang);
   $("simDesa").addEventListener("change", muatUlang);
 
-  $("simHasil").addEventListener("click", async (e) => {
+  simElS(sesi, "simHasil").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-aksi]");
     if (!b) return;
     const card = b.closest("[data-unit]");
@@ -1868,7 +1875,7 @@ async function halamanSimKelola(el) {
           const data = { periode, tingkat: t, tps_id: t === "tps" ? u.kunci : null, wilayah_id: t === "tps" ? null : u.kunci, dpt: isNaN(dpt) ? 0 : dpt, suara_sah: total, suara_tidak_sah: isNaN(tidak) ? 0 : tidak };
           if (lamaMeta) await simKoleksi("sim_meta").update(lamaMeta.id, data); else await simKoleksi("sim_meta").create(data);
         }
-        simPesan(`✔ ${u.label} tersimpan (ubah ${nUbah}, baru ${nBaru}, hapus ${nHapus}${nGagal ? `, gagal ${nGagal}` : ""}).`, nGagal ? "err" : "ok");
+        simPesanS(sesi, `✔ ${u.label} tersimpan (ubah ${nUbah}, baru ${nBaru}, hapus ${nHapus}${nGagal ? `, gagal ${nGagal}` : ""}).`, nGagal ? "err" : "ok");
         await muatUlang();
       }
       if (b.dataset.aksi === "hapus-unit") {
@@ -1878,13 +1885,13 @@ async function halamanSimKelola(el) {
         const metaRows = await simKoleksi("sim_meta").getFullList({ filter: `periode="${p}" && tingkat="${t}"` });
         const mt = metaRows.find((x) => kunciBaris(x) === u.kunci);
         if (mt) await simKoleksi("sim_meta").delete(mt.id);
-        simPesan(`✔ Data ${u.label} dihapus untuk periode ini.`, "ok");
+        simPesanS(sesi, `✔ Data ${u.label} dihapus untuk periode ini.`, "ok");
         await muatUlang();
       }
-    } catch (err) { simPesan(pesanError(err), "err"); }
+    } catch (err) { simPesanS(sesi, pesanError(err), "err"); }
   });
-  simPesan("");
-  $("simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi untuk menampilkan data.</div>`;
+  simPesanS(sesi, "");
+  simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi untuk menampilkan data.</div>`;
 }
 
 
@@ -1896,6 +1903,7 @@ async function halamanSimKelola(el) {
 // SIMULASI KURSI (Sainte-Laguë, transfer, rawan, margin aman)
 // ==============================================================
 async function halamanSimKursi(el) {
+  const sesi = ++simSesi;
   simKerangka(el, "Simulasi Kursi", `<section class="kartu qc-bagian" style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:12px;align-items:center;margin-left:-17px">
     <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024"  style="width:280px" /><datalist id="simSaranPeriode"></datalist></label>
     <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Dapil<select id="simDapil" class="inp-terang" disabled style="width:360px"><option value="">— Pilih Dapil —</option></select></label>
@@ -1910,20 +1918,20 @@ async function halamanSimKursi(el) {
   const muatDapil = async () => {
     dapilId = $("simDapil").value;
     const periode = simPeriodeNilai();
-    if (!periode || !dapilId) { $("simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi dan Dapil dulu.</div>`; return; }
-    simPesan("Memuat…");
+    if (!periode || !dapilId) { simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi dan Dapil dulu.</div>`; return; }
+    simPesanS(sesi, "Memuat…");
     try {
       const baris = await simMuatSuara(periode);
       const dap = m.dapil.find((d) => d.id === dapilId);
       kursi = dap?.jumlah_kursi ?? 9;
       daftar = simDaftarDapil(m, baris, dapilId).daftar;
-      simPesan("");
+      simPesanS(sesi, "");
       render();
-    } catch (e) { simPesan(pesanError(e), "err"); }
+    } catch (e) { simPesanS(sesi, pesanError(e), "err"); }
   };
 
   const render = () => {
-    if (!daftar.length) { $("simHasil").innerHTML = `<div class="kartu kosong">Belum ada data suara untuk dapil ini pada periode tersebut.</div>`; return; }
+    if (!daftar.length) { simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Belum ada data suara untuk dapil ini pada periode tersebut.</div>`; return; }
     const hasil = simHitungSL(daftar, kursi);
     const dap = m.dapil.find((d) => d.id === dapilId);
     const bisaUbahKursi = hakUbah("simulasi", "master");
@@ -2060,12 +2068,12 @@ async function halamanSimKursi(el) {
         </div>
         <p class="muted" style="font-size:12px;margin-top:8px">Kursi berikutnya dihitung dengan iterasi matematis (pencarian biner pada fungsi Sainte-Laguë), bukan perkiraan manual.</p>`);
     }
-    $("simHasil").innerHTML = html;
+    simElS(sesi, "simHasil").innerHTML = html;
   };
 
   $("simDapil").addEventListener("change", muatDapil);
   $("simPeriode").addEventListener("change", muatDapil);
-  $("simHasil").addEventListener("change", (e) => {
+  simElS(sesi, "simHasil").addEventListener("change", (e) => {
     const t = e.target;
     if (t.id === "simMode") { mode = t.value; jumlahPindah = 0; }
     else if (t.id === "simAsal") asalId = t.value;
@@ -2077,28 +2085,29 @@ async function halamanSimKursi(el) {
     else return;
     render();
   });
-  $("simHasil").addEventListener("click", (e) => {
+  simElS(sesi, "simHasil").addEventListener("click", (e) => {
     if (e.target.closest('[data-aksi="reset-sim"]')) { jumlahPindah = 0; render(); }
   });
-  $("simHasil").addEventListener("click", async (e) => {
+  simElS(sesi, "simHasil").addEventListener("click", async (e) => {
     const b = e.target.closest('[data-aksi="simpan-kursi"]');
     if (!b) return;
     const n = parseInt($("simKursiInp").value, 10);
-    if (!n || n < 1) return simPesan("Jumlah kursi tidak valid.", "err");
+    if (!n || n < 1) return simPesanS(sesi, "Jumlah kursi tidak valid.", "err");
     try {
       await simKoleksi("dapil").update(dapilId, { jumlah_kursi: n });
       m.dapil.find((d) => d.id === dapilId).jumlah_kursi = n;
-      kursi = n; simPesan("Jumlah kursi tersimpan.", "ok"); render();
-    } catch (err) { simPesan(pesanError(err), "err"); }
+      kursi = n; simPesanS(sesi, "Jumlah kursi tersimpan.", "ok"); render();
+    } catch (err) { simPesanS(sesi, pesanError(err), "err"); }
   });
-  $("simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi dan Dapil dulu.</div>`;
-  if (!partaiSendiri) simPesan("Belum ada partai dengan penanda 'Partai Sendiri' di master.", "err");
+  simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi dan Dapil dulu.</div>`;
+  if (!partaiSendiri) simPesanS(sesi, "Belum ada partai dengan penanda 'Partai Sendiri' di master.", "err");
 }
 
 // ==============================================================
 // TARGET & SKENARIO
 // ==============================================================
 async function halamanSimTarget(el) {
+  const sesi = ++simSesi;
   simKerangka(el, "Target Dapil & Skenario", `<section class="kartu qc-bagian" style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:12px;align-items:center;margin-left:-17px">
     <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024"  style="width:280px" /><datalist id="simSaranPeriode"></datalist></label>
     <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Dapil<select id="simDapil" class="inp-terang" disabled style="width:360px"><option value="">— Pilih Dapil —</option></select></label>
@@ -2115,8 +2124,8 @@ async function halamanSimTarget(el) {
   const muat = async () => {
     st.dapilId = $("simDapil").value;
     st.periode = simPeriodeNilai();
-    if (!st.periode || !st.dapilId) { $("simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi dan Dapil dulu.</div>`; return; }
-    simPesan("Memuat…");
+    if (!st.periode || !st.dapilId) { simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi dan Dapil dulu.</div>`; return; }
+    simPesanS(sesi, "Memuat…");
     try {
       const p = st.periode.replace(/"/g, "");
       const baris = await simMuatSuara(st.periode);
@@ -2147,13 +2156,13 @@ async function halamanSimTarget(el) {
       const tk = await simKoleksi("sim_target").getFullList({ filter: `periode="${p}" && tingkat="kecamatan"` }).catch(() => []);
       st.targetKec = {};
       tk.forEach((r) => { if (r.wilayah_id && kecDalam().includes(r.wilayah_id)) st.targetKec[r.wilayah_id] = String(r.target_suara ?? 0); });
-      simPesan("");
+      simPesanS(sesi, "");
       render();
-    } catch (e) { simPesan(pesanError(e), "err"); }
+    } catch (e) { simPesanS(sesi, pesanError(e), "err"); }
   };
 
   const render = () => {
-    if (!st.daftar.length || !partaiSendiri) { $("simHasil").innerHTML = `<div class="kartu kosong">Belum ada data suara untuk dapil ini.</div>`; return; }
+    if (!st.daftar.length || !partaiSendiri) { simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Belum ada data suara untuk dapil ini.</div>`; return; }
     const dap = m.dapil.find((d) => d.id === st.dapilId);
     const kursi = dap?.jumlah_kursi ?? 9;
     const hasil = simHitungSL(st.daftar, kursi);
@@ -2233,13 +2242,13 @@ async function halamanSimTarget(el) {
             st.daftar.map((p) => { const ka = simKursiOf(hasil, p.partai_id); return `<tr style="${p.sendiri ? "font-weight:700;color:var(--primer)" : ""}"><td style="padding:4px 8px">${esc(p.nama)}</td><td style="padding:4px 8px;text-align:right">${ka}</td>${kursiBanding.map((h) => { const v = simKursiOf(h, p.partai_id); return `<td style="padding:4px 8px;text-align:right;${v !== ka ? "color:#b91c1c;font-weight:700" : ""}">${v}</td>`; }).join("")}</tr>`; }));
         })() : ""}`);
     }
-    $("simHasil").innerHTML = html;
+    simElS(sesi, "simHasil").innerHTML = html;
   };
 
   $("simDapil").addEventListener("change", muat);
   $("simPeriode").addEventListener("change", muat);
 
-  $("simHasil").addEventListener("change", (e) => {
+  simElS(sesi, "simHasil").addEventListener("change", (e) => {
     const cb = e.target.dataset.banding;
     if (cb) {
       st.banding = e.target.checked ? [...st.banding, cb].slice(-2) : st.banding.filter((x) => x !== cb);
@@ -2249,7 +2258,7 @@ async function halamanSimTarget(el) {
     if (kec) st.targetKec = { ...st.targetKec, [kec]: e.target.value };
   });
 
-  $("simHasil").addEventListener("click", async (e) => {
+  simElS(sesi, "simHasil").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-aksi]");
     if (!b) return;
     const aksi = b.dataset.aksi;
@@ -2258,7 +2267,7 @@ async function halamanSimTarget(el) {
       if (aksi === "tambah-pen") {
         const pid = $("simPenPartai").value;
         const nilai = parseFloat($("simPenNilai").value);
-        if (!pid || isNaN(nilai)) return simPesan("Pilih partai dan isi nilai.", "err");
+        if (!pid || isNaN(nilai)) return simPesanS(sesi, "Pilih partai dan isi nilai.", "err");
         const mode = $("simPenMode").value;
         st.penyesuaian = [...st.penyesuaian.filter((x) => x.partai_id !== pid), { partai_id: pid, mode, nilai }];
         render();
@@ -2266,9 +2275,9 @@ async function halamanSimTarget(el) {
       if (aksi === "hapus-pen") { st.penyesuaian = st.penyesuaian.filter((x) => x.partai_id !== b.dataset.pid); render(); }
       if (aksi === "simpan-sk") {
         const nama = ($("simNamaSk").value || "").trim();
-        if (!nama) return simPesan("Isi nama skenario dulu.", "err");
+        if (!nama) return simPesanS(sesi, "Isi nama skenario dulu.", "err");
         await simKoleksi("sim_skenario").create({ nama, periode: st.periode, dapil_baru_id: st.dapilId, penyesuaian: st.penyesuaian, catatan: "" });
-        simPesan("Skenario tersimpan.", "ok");
+        simPesanS(sesi, "Skenario tersimpan.", "ok");
         await muat();
       }
       if (aksi === "hapus-sk") {
@@ -2281,14 +2290,14 @@ async function halamanSimTarget(el) {
         const data = { periode: st.periode, dapil_baru_id: st.dapilId, target_kursi: parseInt($("simTK").value, 10) || 0, target_suara: parseInt($("simTS").value, 10) || 0 };
         if (st.target) await simKoleksi("sim_target").update(st.target.id, data);
         else await simKoleksi("sim_target").create(data);
-        simPesan("Target tersimpan.", "ok");
+        simPesanS(sesi, "Target tersimpan.", "ok");
         await muat();
       }
-      if (aksi === "jadikan-target") { $("simTS").value = b.dataset.nilai; simPesan("Target suara diisi dari estimasi. Klik Simpan Target untuk menyimpan.", "ok"); }
+      if (aksi === "jadikan-target") { $("simTS").value = b.dataset.nilai; simPesanS(sesi, "Target suara diisi dari estimasi. Klik Simpan Target untuk menyimpan.", "ok"); }
       if (aksi === "distribusi") {
         const kecs = kecDalam();
         const total = parseInt($("simTS")?.value || "0", 10) || 0;
-        if (!total) return simPesan("Isi Target Suara dapil dulu.", "err");
+        if (!total) return simPesanS(sesi, "Isi Target Suara dapil dulu.", "err");
         const totalB = kecs.reduce((a, k) => a + (st.basisKec[k] || 0), 0);
         const totalD = kecs.reduce((a, k) => a + (st.dptKec[k] || 0), 0);
         const out = {};
@@ -2301,7 +2310,7 @@ async function halamanSimTarget(el) {
           teralokasi += t;
           out[k] = String(t);
         });
-        st.targetKec = out; simPesan("");
+        st.targetKec = out; simPesanS(sesi, "");
         render();
       }
       if (aksi === "simpan-kec") {
@@ -2314,17 +2323,18 @@ async function halamanSimTarget(el) {
           if (ada.totalItems > 0) await simKoleksi("sim_target").update(ada.items[0].id, data);
           else await simKoleksi("sim_target").create(data);
         }
-        simPesan("✔ Target per kecamatan tersimpan.", "ok");
+        simPesanS(sesi, "✔ Target per kecamatan tersimpan.", "ok");
       }
-    } catch (err) { simPesan(pesanError(err), "err"); }
+    } catch (err) { simPesanS(sesi, pesanError(err), "err"); }
   });
-  $("simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi dan Dapil dulu.</div>`;
+  simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi dan Dapil dulu.</div>`;
 }
 
 // ==============================================================
 // ANALISIS WILAYAH
 // ==============================================================
 async function halamanSimAnalisis(el) {
+  const sesi = ++simSesi;
   simKerangka(el, "Analisis Wilayah", `<section class="kartu qc-bagian" style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:12px;align-items:center;margin-left:-17px">
       <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024"  style="width:280px" /><datalist id="simSaranPeriode"></datalist></label>
       <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Tingkat<select id="simTingkat" class="inp-terang" style="width:200px"><option value="kecamatan">Kecamatan</option><option value="desa">Desa</option><option value="tps">TPS</option></select></label>
@@ -2339,8 +2349,8 @@ async function halamanSimAnalisis(el) {
   const hitung = async () => {
     const periode = simPeriodeNilai();
     tingkat = $("simTingkat").value;
-    if (!periode || !partaiSendiri) { $("simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi untuk menampilkan analisis.</div>`; return; }
-    simPesan("Menghitung…");
+    if (!periode || !partaiSendiri) { simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi untuk menampilkan analisis.</div>`; return; }
+    simPesanS(sesi, "Menghitung…");
     try {
       const p = periode.replace(/"/g, "");
       const [rows, metas] = await Promise.all([simMuatSuara(periode), simMuatMeta(periode)]);
@@ -2385,7 +2395,7 @@ async function halamanSimAnalisis(el) {
       adaEstimasi = false;
       if (grup.size === 0 && tingkat !== "kecamatan") {
         const atas = rows.filter((x) => x.partai_id && x.tingkat === "kecamatan");
-        if (!atas.length) { hasilBaris = []; simPesan(""); render(); return; }
+        if (!atas.length) { hasilBaris = []; simPesanS(sesi, ""); render(); return; }
         adaEstimasi = true;
         const suaraKec = new Map();
         atas.forEach((b) => {
@@ -2462,14 +2472,14 @@ async function halamanSimAnalisis(el) {
       });
       out.sort((a, b) => b.suaraSendiri - a.suaraSendiri);
       hasilBaris = out;
-      simPesan("");
+      simPesanS(sesi, "");
       render();
-    } catch (e) { simPesan(pesanError(e), "err"); }
+    } catch (e) { simPesanS(sesi, pesanError(e), "err"); }
   };
 
   const render = () => {
-    $("simEkspor").style.display = hasilBaris.length ? "" : "none";
-    if (!hasilBaris.length) { $("simHasil").innerHTML = `<div class="kartu kosong">Belum ada data untuk periode ini. Isi dulu lewat menu Input Suara.</div>`; return; }
+    simElS(sesi, "simEkspor").style.display = hasilBaris.length ? "" : "none";
+    if (!hasilBaris.length) { simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Belum ada data untuk periode ini. Isi dulu lewat menu Input Suara.</div>`; return; }
     const sendiri = partaiSendiri.singkatan || "PKS";
     const kolomTambahan = tingkat !== "kecamatan";
     let html = "";
@@ -2493,12 +2503,12 @@ async function halamanSimAnalisis(el) {
         <td>${b.potensi.length ? `<span style="color:#92400e;font-weight:600">⭐ ${esc(b.potensi.join("; "))}</span>` : "—"}</td></tr>`).join("")}
       </tbody></table></div>
       <p class="muted" style="font-size:12px;margin-top:6px">⭐ = potensi suara termurah: suara tidak sah di atas median, partisipasi di bawah median, kalah tipis (&lt;5% dari suara terkuat), atau pendukung terpetakan rendah.${adaEstimasi ? " * = estimasi proporsional." : ""}</p>`;
-    $("simHasil").innerHTML = html;
+    simElS(sesi, "simHasil").innerHTML = html;
   };
 
   $("simPeriode").addEventListener("change", hitung);
   $("simTingkat").addEventListener("change", hitung);
-  $("simEkspor").addEventListener("click", async () => {
+  simElS(sesi, "simEkspor").addEventListener("click", async () => {
     try {
       const XL = await hkMuatExcelJS();
       const wb = new XL.Workbook();
@@ -2524,15 +2534,16 @@ async function halamanSimAnalisis(el) {
       const a = document.createElement("a");
       a.href = url; a.download = `analisis_wilayah_${tingkat}_${simPeriodeNilai().replace(/[^\w]+/g, "_")}.xlsx`;
       a.click(); URL.revokeObjectURL(url);
-    } catch (e) { simPesan("Gagal mengekspor: " + pesanError(e), "err"); }
+    } catch (e) { simPesanS(sesi, "Gagal mengekspor: " + pesanError(e), "err"); }
   });
-  $("simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi untuk menampilkan analisis.</div>`;
+  simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi untuk menampilkan analisis.</div>`;
 }
 
 // ==============================================================
 // STRATEGI & SKENARIO
 // ==============================================================
 async function halamanSimStrategi(el) {
+  const sesi = ++simSesi;
   simKerangka(el, "Strategi & Skenario", `<section class="kartu qc-bagian" style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:12px;align-items:center;margin-left:-17px">
     <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024"  style="width:280px" /><datalist id="simSaranPeriode"></datalist></label>
     <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Dapil<select id="simDapil" class="inp-terang" disabled style="width:360px"><option value="">— Pilih Dapil —</option></select></label>
@@ -2546,20 +2557,20 @@ async function halamanSimStrategi(el) {
   const muat = async () => {
     st.dapilId = $("simDapil").value;
     const periode = simPeriodeNilai();
-    if (!periode || !st.dapilId) { st.daftar = []; $("simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi dan Dapil dulu.</div>`; return; }
-    simPesan("Memuat…");
+    if (!periode || !st.dapilId) { st.daftar = []; simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi dan Dapil dulu.</div>`; return; }
+    simPesanS(sesi, "Memuat…");
     try {
       const baris = await simMuatSuara(periode);
       st.daftar = simDaftarDapil(m, baris, st.dapilId).daftar;
       st.kursi = m.dapil.find((d) => d.id === st.dapilId)?.jumlah_kursi ?? 9;
       st.penyesuaian = {}; st.sasaranId = "";
-      simPesan("");
+      simPesanS(sesi, "");
       render();
-    } catch (e) { simPesan(pesanError(e), "err"); }
+    } catch (e) { simPesanS(sesi, pesanError(e), "err"); }
   };
 
   const render = () => {
-    if (!st.daftar.length || !partaiSendiri) { $("simHasil").innerHTML = `<div class="kartu kosong">Belum ada data suara untuk dapil ini.</div>`; return; }
+    if (!st.daftar.length || !partaiSendiri) { simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Belum ada data suara untuk dapil ini.</div>`; return; }
     const kursi = st.kursi, daftar = st.daftar;
     const hasil = simHitungSL(daftar, kursi);
     const kursiSendiri = simKursiOf(hasil, partaiSendiri.id);
@@ -2634,20 +2645,20 @@ async function halamanSimStrategi(el) {
           <div style="font-size:12px">Suara ${esc(partaiSendiri.singkatan)}: ${simAngka(s.sp)}</div>
           <div style="font-size:12px;margin-top:4px">Keamanan kursi: ${s.marg ? (s.marg.level === "merah" ? "🔴 Rawan" : s.marg.level === "kuning" ? "🟡 Waspada" : "🟢 Aman") : "—"}${s.marg?.bolehHilang != null ? ` (boleh hilang ${simAngka(s.marg.bolehHilang)})` : ""}</div></div>`).join("")}
       </div>`);
-    $("simHasil").innerHTML = html;
+    simElS(sesi, "simHasil").innerHTML = html;
   };
 
   $("simDapil").addEventListener("change", muat);
   $("simPeriode").addEventListener("change", muat);
-  $("simHasil").addEventListener("input", (e) => {
-    if (e.target.dataset.ubah) { st.penyesuaian[e.target.dataset.ubah] = e.target.value; render(); $(`simHasil`).querySelector(`[data-ubah="${e.target.dataset.ubah}"]`)?.focus(); }
+  simElS(sesi, "simHasil").addEventListener("input", (e) => {
+    if (e.target.dataset.ubah) { st.penyesuaian[e.target.dataset.ubah] = e.target.value; render(); simElS(sesi, "simHasil").querySelector(`[data-ubah="${e.target.dataset.ubah}"]`)?.focus(); }
     if (e.target.dataset.asumsi) { st.asumsi[e.target.dataset.asumsi] = e.target.value; render(); }
   });
-  $("simHasil").addEventListener("change", (e) => {
+  simElS(sesi, "simHasil").addEventListener("change", (e) => {
     if (e.target.id === "simTargetDelta") { st.targetDelta = parseInt(e.target.value, 10); render(); }
     if (e.target.id === "simSasaran") { st.sasaranId = e.target.value; render(); }
   });
-  $("simHasil").addEventListener("click", (e) => {
+  simElS(sesi, "simHasil").addEventListener("click", (e) => {
     const b = e.target.closest("[data-aksi]");
     if (!b) return;
     if (b.dataset.aksi === "serentak") {
@@ -2661,31 +2672,34 @@ async function halamanSimStrategi(el) {
     }
     if (b.dataset.aksi === "reset-ubah") { st.penyesuaian = {}; render(); }
   });
-  $("simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi dan Dapil dulu.</div>`;
+  simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi dan Dapil dulu.</div>`;
 }
 
 // ==============================================================
 // DASHBOARD EKSEKUTIF
 // ==============================================================
 async function halamanSimEksekutif(el) {
-  simKerangka(el, "Dashboard Eksekutif", `<section class="kartu qc-bagian" style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:12px;align-items:center;margin-left:-17px">
+  const sesi = ++simSesi;
+  simKerangka(el, "Dashboard Eksekutif", `<p id="simSub" class="muted" style="font-size:12px;margin:-6px 0 0">Ringkasan strategis PKS — KPI, proyeksi, ranking wilayah, dan rekomendasi otomatis.</p><section class="kartu qc-bagian" style="display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:12px;align-items:center;margin-left:-17px">
       <label class="campo" style="display:flex;align-items:center;gap:12px;margin:0;white-space:nowrap">Periode Simulasi<input id="simPeriode" class="inp-terang" list="simSaranPeriode" placeholder="mis. Simulasi 1, Baseline, 2024"  style="width:280px" /><datalist id="simSaranPeriode"></datalist></label></section>`, "1280px");
   const m = await simMuatMaster();
   simIsiSaran(await simDaftarPeriode());
   const partaiSendiri = m.partai.find((p) => p.is_partai_sendiri);
+  if (partaiSendiri && sesi === simSesi) $("simSub").textContent = `Ringkasan strategis ${partaiSendiri.singkatan} — KPI, proyeksi, ranking wilayah, dan rekomendasi otomatis.`;
 
   const muat = async () => {
     const periode = simPeriodeNilai();
-    if (!periode || !partaiSendiri) { $("simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi untuk melihat dashboard.</div>`; return; }
-    simPesan("Memuat…");
+    if (!periode || !partaiSendiri) { simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi untuk melihat dashboard.</div>`; return; }
+    simPesanS(sesi, "Memuat…");
     try {
       const p = periode.replace(/"/g, "");
       const [baris, tk] = await Promise.all([simMuatSuara(periode), simKoleksi("sim_target").getFullList({ filter: `periode="${p}" && tingkat="kecamatan"` }).catch(() => [])]);
       const targetKec = {};
       tk.forEach((r) => { if (r.wilayah_id) targetKec[r.wilayah_id] = r.target_suara || 0; });
-      simPesan("");
+      simPesanS(sesi, "");
+      if (!baris.length) { simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Belum ada data suara untuk periode ini.</div>`; return; }
       render(baris, targetKec);
-    } catch (e) { simPesan(pesanError(e), "err"); }
+    } catch (e) { simPesanS(sesi, pesanError(e), "err"); }
   };
 
   const render = (baris, targetKec) => {
@@ -2743,7 +2757,7 @@ async function halamanSimEksekutif(el) {
     const maksDapil = Math.max(1, ...perDapil.map((d) => Math.max(d.suaraPks, d.targetDapil)));
     const ranking = [...perKec].sort((a, b) => b.suaraPks - a.suaraPks);
     const warnaR = { merah: "#fef2f2;#fecaca;#991b1b", kuning: "#fffbeb;#fde68a;#92400e", hijau: "#f0fdf4;#bbf7d0;#166534" };
-    $("simHasil").innerHTML = `
+    simElS(sesi, "simHasil").innerHTML = `
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">${kpi.map((k) => `<div class="kartu" style="padding:12px"><div style="font-size:11px;color:var(--n500)">${k.label}</div><div style="font-size:18px;font-weight:700">${k.nilai}</div></div>`).join("")}</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;margin-top:12px">
         ${simKartu(`Suara ${esc(partaiSendiri.singkatan)} per dapil vs target`, perDapil.length ? `<div style="margin-top:8px">${perDapil.map((d) => `<div style="margin-bottom:10px;font-size:12px">
@@ -2757,8 +2771,11 @@ async function halamanSimEksekutif(el) {
       <p class="muted" style="font-size:12px;margin-top:6px">Dibangkitkan dari margin aman, penantang terdekat, capaian target, dan ranking wilayah. Proyeksi memakai asumsi moderat PKS +10%.</p>`;
   };
 
+  let jedaMuat = null;
+  $("simPeriode").addEventListener("input", () => { clearTimeout(jedaMuat); jedaMuat = setTimeout(muat, 300); });
   $("simPeriode").addEventListener("change", muat);
-  $("simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi untuk melihat dashboard.</div>`;
+  $("simPeriode").addEventListener("keydown", (e) => { if (e.key === "Enter") muat(); });
+  simElS(sesi, "simHasil").innerHTML = `<div class="kartu kosong">Pilih Periode Simulasi untuk melihat dashboard.</div>`;
 }
 
 
